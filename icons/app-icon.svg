@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#6c8cff"/>
+      <stop offset="100%" style="stop-color:#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="ear-inner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#f9a8d4"/>
+      <stop offset="100%" style="stop-color:#f472b6"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Rounded square background -->
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  
+  <!-- Wall / table line -->
+  <rect x="60" y="300" width="392" height="12" rx="6" fill="rgba(255,255,255,0.25)"/>
+  
+  <!-- Three small table rows below the wall (data rows hint) -->
+  <rect x="100" y="330" width="312" height="6" rx="3" fill="rgba(255,255,255,0.1)"/>
+  <rect x="100" y="348" width="312" height="6" rx="3" fill="rgba(255,255,255,0.1)"/>
+  <rect x="100" y="366" width="312" height="6" rx="3" fill="rgba(255,255,255,0.1)"/>
+  
+  <!-- Small connection dots on data rows (FK links) -->
+  <circle cx="200" cy="333" r="4" fill="rgba(255,255,255,0.25)"/>
+  <circle cx="200" cy="351" r="4" fill="rgba(255,255,255,0.25)"/>
+  <circle cx="310" cy="351" r="4" fill="rgba(255,255,255,0.25)"/>
+  
+  <!-- Rabbit body (peeking over wall) -->
+  <ellipse cx="256" cy="310" rx="80" ry="55" fill="white"/>
+  
+  <!-- Rabbit head -->
+  <circle cx="256" cy="248" r="62" fill="white"/>
+  
+  <!-- Left ear -->
+  <ellipse cx="212" cy="145" rx="24" ry="68" fill="white" transform="rotate(-12, 212, 145)"/>
+  <ellipse cx="212" cy="148" rx="14" ry="50" fill="url(#ear-inner)" transform="rotate(-12, 212, 148)"/>
+  
+  <!-- Right ear -->
+  <ellipse cx="300" cy="145" rx="24" ry="68" fill="white" transform="rotate(12, 300, 145)"/>
+  <ellipse cx="300" cy="148" rx="14" ry="50" fill="url(#ear-inner)" transform="rotate(12, 300, 148)"/>
+  
+  <!-- Eyes -->
+  <circle cx="232" cy="240" r="12" fill="#2d2d3f"/>
+  <circle cx="280" cy="240" r="12" fill="#2d2d3f"/>
+  
+  <!-- Eye shine -->
+  <circle cx="236" cy="235" r="4.5" fill="white"/>
+  <circle cx="284" cy="235" r="4.5" fill="white"/>
+  
+  <!-- Nose -->
+  <ellipse cx="256" cy="262" rx="7" ry="5" fill="#f9a8d4"/>
+  
+  <!-- Mouth -->
+  <path d="M249 268 Q256 276 263 268" stroke="#2d2d3f" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  
+  <!-- Cheeks (subtle blush) -->
+  <circle cx="218" cy="258" r="12" fill="rgba(244,114,182,0.2)"/>
+  <circle cx="294" cy="258" r="12" fill="rgba(244,114,182,0.2)"/>
+  
+  <!-- Paws on wall -->
+  <ellipse cx="220" cy="298" rx="22" ry="14" fill="white"/>
+  <ellipse cx="292" cy="298" rx="22" ry="14" fill="white"/>
+  
+  <!-- Paw details -->
+  <circle cx="212" cy="294" r="4" fill="rgba(244,114,182,0.3)"/>
+  <circle cx="222" cy="292" r="4" fill="rgba(244,114,182,0.3)"/>
+  <circle cx="284" cy="294" r="4" fill="rgba(244,114,182,0.3)"/>
+  <circle cx="294" cy="292" r="4" fill="rgba(244,114,182,0.3)"/>
+</svg>

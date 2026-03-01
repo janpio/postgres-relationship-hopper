@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<title>Hopper — PostgreSQL Relationship Hopper</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0f1117;
+    --bg-raised: #181a22;
+    --bg-hover: #1e2029;
+    --bg-active: #252730;
+    --border: #2a2d3a;
+    --border-light: #353849;
+    --text: #e1e4ed;
+    --text-dim: #8b8fa3;
+    --text-muted: #5c6072;
+    --accent: #6c8cff;
+    --accent-dim: #4a62b3;
+    --accent-bg: rgba(108, 140, 255, 0.08);
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --orange: #fb923c;
+    --fk-color: #a78bfa;
+    --reverse-fk: #f472b6;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-sans: 'DM Sans', -apple-system, sans-serif;
+    --radius: 8px;
+    --radius-sm: 5px;
+  }
+
+  [data-theme="light"] {
+    --bg: #f5f6f8;
+    --bg-raised: #ffffff;
+    --bg-hover: #ecedf1;
+    --bg-active: #e2e4ea;
+    --border: #d5d8e0;
+    --border-light: #c8ccd6;
+    --text: #1a1c24;
+    --text-dim: #5a5e6e;
+    --text-muted: #8a8e9e;
+    --accent: #4a6af5;
+    --accent-dim: #3a54c4;
+    --accent-bg: rgba(74, 106, 245, 0.08);
+    --green: #16a34a;
+    --yellow: #ca8a04;
+    --red: #dc2626;
+    --orange: #ea580c;
+    --fk-color: #7c3aed;
+    --reverse-fk: #db2777;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ── */
+  #sidebar {
+    width: 260px;
+    min-width: 260px;
+    background: var(--bg-raised);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  #sidebar-header {
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #sidebar-header h1 {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #sidebar-header h1 .icon {
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  #theme-toggle {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 4px 6px;
+    line-height: 1;
+    transition: all 0.15s;
+  }
+  #theme-toggle:hover { background: var(--bg-hover); border-color: var(--border-light); }
+
+  #table-search {
+    width: 100%;
+    margin-top: 10px;
+    padding: 7px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  #table-search:focus { border-color: var(--accent); }
+  #table-search::placeholder { color: var(--text-muted); }
+
+  #table-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 8px;
+  }
+
+  #table-list::-webkit-scrollbar { width: 5px; }
+  #table-list::-webkit-scrollbar-track { background: transparent; }
+  #table-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+  .schema-group { margin-bottom: 4px; }
+  .schema-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    padding: 8px 8px 4px;
+  }
+
+  .table-item {
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 13px;
+    font-family: var(--font-mono);
+    font-weight: 400;
+    color: var(--text-dim);
+    transition: all 0.1s;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .table-item:hover { background: var(--bg-hover); color: var(--text); }
+  .table-item.active { background: var(--accent-bg); color: var(--accent); }
+  .table-item .tbl-icon {
+    font-size: 10px;
+    opacity: 0.5;
+    width: 16px;
+    min-width: 16px;
+    text-align: center;
+  }
+
+  .table-item .tbl-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── Main content ── */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Breadcrumb / nav bar ── */
+  #navbar {
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    background: var(--bg-raised);
+  }
+
+  .nav-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-dim);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    transition: all 0.1s;
+  }
+
+  .nav-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); border-color: var(--border-light); }
+  .nav-btn:disabled { opacity: 0.3; cursor: default; }
+
+  #breadcrumbs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+    overflow-x: auto;
+    font-size: 13px;
+  }
+
+  .crumb {
+    padding: 3px 8px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    transition: all 0.1s;
+  }
+
+  .crumb:hover { background: var(--bg-hover); color: var(--text); }
+  .crumb.current { color: var(--accent); background: var(--accent-bg); }
+  .crumb.future { color: var(--text-muted); opacity: 0.5; }
+  .crumb.future:hover { opacity: 0.8; background: var(--bg-hover); color: var(--text-dim); }
+  .crumb-sep { color: var(--text-muted); font-size: 11px; }
+
+  /* ── Toolbar ── */
+  #toolbar {
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  #toolbar .table-title {
+    font-size: 15px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+    margin-right: 8px;
+  }
+
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  .badge-count {
+    background: var(--bg-active);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+
+  .badge-fk {
+    background: rgba(167, 139, 250, 0.1);
+    color: var(--fk-color);
+    border: 1px solid rgba(167, 139, 250, 0.2);
+  }
+
+  .badge-rfk {
+    background: rgba(244, 114, 182, 0.1);
+    color: var(--reverse-fk);
+    border: 1px solid rgba(244, 114, 182, 0.2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .badge-rfk:hover {
+    background: rgba(244, 114, 182, 0.18);
+  }
+
+  .toolbar-spacer { flex: 1; }
+
+  .filter-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    margin-top: 4px;
+  }
+
+  .filter-input {
+    padding: 6px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .filter-input:focus { border-color: var(--accent); }
+  .filter-input::placeholder { color: var(--text-muted); }
+
+  select.filter-input {
+    cursor: pointer;
+    -webkit-appearance: none;
+    padding-right: 24px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235c6072'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+  }
+
+  .btn {
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    transition: all 0.1s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: var(--bg-hover); color: var(--text); border-color: var(--border-light); }
+
+  .btn-accent {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+
+  .btn-accent:hover { background: var(--accent-dim); border-color: var(--accent-dim); color: white; }
+
+  .btn-sm { padding: 4px 8px; font-size: 11px; }
+
+  /* ── Table view ── */
+  #table-container {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+  }
+
+  #table-container::-webkit-scrollbar { width: 8px; height: 8px; }
+  #table-container::-webkit-scrollbar-track { background: var(--bg); }
+  #table-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+  #table-container::-webkit-scrollbar-corner { background: var(--bg); }
+
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    table-layout: auto;
+  }
+
+  table.data-table th {
+    position: sticky;
+    top: 0;
+    background: var(--bg-raised);
+    border-bottom: 2px solid var(--border);
+    padding: 8px 14px;
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    z-index: 2;
+    cursor: default;
+    user-select: none;
+  }
+
+  table.data-table th.pk-col { color: var(--yellow); }
+  table.data-table th.fk-col { color: var(--fk-color); }
+
+  table.data-table td {
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    white-space: nowrap;
+    max-width: 350px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-dim);
+  }
+
+  table.data-table tr:hover td { background: var(--bg-hover); }
+
+  .cell-null { color: var(--text-muted); font-style: italic; }
+  .cell-bool-true { color: var(--green); }
+  .cell-bool-false { color: var(--red); }
+  .cell-number { color: var(--orange); }
+
+  .cell-fk {
+    color: var(--fk-color);
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+    transition: color 0.1s;
+  }
+
+  .cell-fk:hover { color: #c4b5fd; }
+
+  .cell-pk {
+    color: var(--yellow);
+    font-weight: 500;
+  }
+
+  /* ── Reverse FK popup ── */
+  .rfk-popup {
+    position: fixed;
+    background: var(--bg-raised);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 6px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    z-index: 100;
+    min-width: 220px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  .rfk-popup-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    padding: 6px 10px 4px;
+  }
+
+  .rfk-popup-item {
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.1s;
+  }
+
+  .rfk-popup-item:hover { background: var(--bg-hover); color: var(--reverse-fk); }
+  .rfk-popup-item .arrow { color: var(--reverse-fk); font-size: 10px; }
+  .rfk-popup-label { flex: 1; }
+  .rfk-popup-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--reverse-fk);
+    background: rgba(255, 140, 200, 0.12);
+    padding: 1px 6px;
+    border-radius: 8px;
+    min-width: 18px;
+    text-align: center;
+  }
+  .rfk-popup-count-zero { color: var(--text-muted); background: transparent; }
+  .rfk-popup-count-loading { background: transparent; color: var(--text-muted); }
+  .rfk-popup-count-loading::after {
+    content: '…';
+    animation: dots 1s steps(3, end) infinite;
+    display: inline-block;
+    width: 1em;
+    text-align: left;
+  }
+  @keyframes dots {
+    0%   { content: '.'; }
+    33%  { content: '..'; }
+    66%  { content: '...'; }
+  }
+
+  /* ── Pagination ── */
+  #pagination {
+    padding: 8px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+    background: var(--bg-raised);
+  }
+
+  /* ── Empty / loading states ── */
+  .state-message {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    gap: 8px;
+    padding: 40px;
+  }
+
+  .state-message .big { font-size: 36px; }
+  .state-message .label { font-size: 14px; }
+
+  /* Row action button */
+  .row-action-btn {
+    opacity: 0;
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--reverse-fk);
+    cursor: pointer;
+    font-size: 10px;
+    transition: all 0.1s;
+    white-space: nowrap;
+  }
+
+  tr:hover .row-action-btn { opacity: 1; }
+  .row-action-btn:hover { background: rgba(244, 114, 182, 0.1); border-color: var(--reverse-fk); }
+
+  /* Active filters display */
+  .active-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    background: var(--accent-bg);
+    border: 1px solid rgba(108, 140, 255, 0.2);
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--accent);
+  }
+
+  .active-filter .remove {
+    cursor: pointer;
+    opacity: 0.6;
+    margin-left: 2px;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .active-filter .remove:hover { opacity: 1; }
+
+  /* ── Single row form view ── */
+  .row-form {
+    padding: 20px;
+    max-width: 800px;
+  }
+
+  .row-form-row {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
+    margin: 0 -12px;
+    align-items: baseline;
+    border-radius: var(--radius-sm);
+  }
+
+  .row-form-row:hover { background: var(--bg-hover); }
+
+  .row-form-label {
+    min-width: 240px;
+    max-width: 400px;
+    width: auto;
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    padding-right: 16px;
+  }
+
+  .row-form-label.pk-label { color: var(--yellow); }
+  .row-form-label.fk-label { color: var(--fk-color); }
+
+  .row-form-value {
+    flex: 1;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-dim);
+    word-break: break-all;
+  }
+
+  /* Animations */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-in { animation: fadeIn 0.15s ease-out; }
+
+  /* ── Column filter icon ── */
+  .col-filter-icon {
+    opacity: 0;
+    cursor: pointer;
+    margin-left: 2px;
+    font-size: 12px;
+    color: var(--accent);
+    transition: opacity 0.1s;
+    vertical-align: middle;
+    display: inline-block;
+    padding: 4px 6px;
+    border-radius: 3px;
+  }
+
+  th:hover .col-filter-icon { opacity: 1; }
+  .col-filter-icon:hover { opacity: 1; background: var(--accent-bg); color: #93b4ff; }
+
+  /* ── Reverse FK virtual fields ── */
+  .form-section-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 10px 12px 4px;
+    margin: 0 -12px;
+    opacity: 0.6;
+  }
+
+  .rfk-section-label {
+    color: var(--reverse-fk);
+  }
+
+  .fields-section-label {
+    color: var(--text-muted);
+  }
+
+  table.data-table th.rfk-col {
+    color: var(--reverse-fk);
+    font-style: italic;
+  }
+
+  table.data-table td.rfk-cell {
+    color: var(--reverse-fk);
+    cursor: pointer;
+    font-style: italic;
+  }
+
+  table.data-table td.rfk-cell:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  table.data-table td.rfk-cell-zero {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .row-form-row.rfk-row .row-form-label {
+    color: var(--reverse-fk);
+  }
+
+  .row-form-row.rfk-row .row-form-value {
+    cursor: pointer;
+  }
+
+  .row-form-row.rfk-row .row-form-value:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .rfk-count {
+    color: var(--reverse-fk);
+    font-weight: 500;
+  }
+
+  .rfk-count-zero {
+    color: var(--text-muted);
+  }
+
+  .rfk-divider {
+    border: none;
+    border-top: 1px dashed var(--border);
+    margin: 6px 0;
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div id="sidebar-header">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <h1><span class="icon">🐇</span> Hopper</h1>
+      <button id="theme-toggle" title="Toggle light/dark mode">🌙</button>
+    </div>
+    <input type="text" id="table-search" placeholder="Search tables…" autocomplete="off">
+  </div>
+  <div id="table-list"></div>
+</div>
+
+<div id="main">
+  <div id="navbar">
+    <button class="nav-btn" id="btn-back" disabled title="Back">←</button>
+    <button class="nav-btn" id="btn-forward" disabled title="Forward">→</button>
+    <div id="breadcrumbs"></div>
+  </div>
+  <div id="toolbar" style="display:none"></div>
+  <div id="table-container">
+    <div class="state-message" id="empty-state">
+      <div class="big">🐇</div>
+      <div class="label">Select a table to start hopping</div>
+    </div>
+  </div>
+  <div id="pagination" style="display:none"></div>
+</div>
+
+<script>
+// ── Theme ──
+(function initTheme() {
+  const saved = localStorage.getItem('dbnavTheme');
+  if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+})();
+
+document.getElementById('theme-toggle').addEventListener('click', () => {
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  if (isLight) {
+    document.documentElement.removeAttribute('data-theme');
+    localStorage.setItem('dbnavTheme', 'dark');
+    document.getElementById('theme-toggle').textContent = '🌙';
+  } else {
+    document.documentElement.setAttribute('data-theme', 'light');
+    localStorage.setItem('dbnavTheme', 'light');
+    document.getElementById('theme-toggle').textContent = '☀️';
+  }
+});
+
+// Set initial icon
+if (document.documentElement.getAttribute('data-theme') === 'light') {
+  document.getElementById('theme-toggle').textContent = '☀️';
+}
+
+// ── State ──
+const state = {
+  tables: [],
+  currentSchema: null,
+  currentTable: null,
+  homeSchema: null,  // schema of the first navigation, used to decide prefix display
+  columns: [],
+  fks: [],        // forward FKs from this table
+  reverseFks: [], // tables referencing this table
+  pkColumns: [],
+  rows: [],
+  total: 0,
+  offset: 0,
+  limit: 50,
+  filters: [],
+  history: [],
+  historyIndex: -1,
+  fkMap: {},      // column_name -> { to_schema, to_table, to_column }
+};
+
+// ── API helpers ──
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({ error: 'Unknown error' }));
+    throw new Error(e.error || 'Request failed');
+  }
+  return res.json();
+}
+
+// ── Init ──
+async function init() {
+  state.tables = await api('/api/tables');
+  renderSidebar();
+}
+
+// ── Sidebar ──
+function renderSidebar(filter = '') {
+  const list = document.getElementById('table-list');
+  const filtered = filter
+    ? state.tables.filter(t => t.table_name.toLowerCase().includes(filter.toLowerCase()))
+    : state.tables;
+
+  // Group by schema
+  const groups = {};
+  filtered.forEach(t => {
+    if (!groups[t.table_schema]) groups[t.table_schema] = [];
+    groups[t.table_schema].push(t);
+  });
+
+  list.innerHTML = Object.entries(groups).map(([schema, tables]) => `
+    <div class="schema-group">
+      <div class="schema-label">${schema}</div>
+      ${tables.map(t => `
+        <div class="table-item ${t.table_schema === state.currentSchema && t.table_name === state.currentTable ? 'active' : ''}"
+             data-schema="${t.table_schema}" data-table="${t.table_name}">
+          <span class="tbl-icon">▦</span>
+          <span class="tbl-name" title="${t.table_name}">${t.table_name}</span>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.table-item').forEach(el => {
+    el.addEventListener('click', () => {
+      navigateTo(el.dataset.schema, el.dataset.table, []);
+    });
+  });
+}
+
+document.getElementById('table-search').addEventListener('input', e => {
+  renderSidebar(e.target.value);
+});
+
+// ── Navigation ──
+// Display table name, prefixed with schema if cross-schema
+function tblDisplay(schema, table) {
+  if (schema && state.homeSchema && schema !== state.homeSchema) {
+    return `${schema}.${table}`;
+  }
+  return table;
+}
+
+function navigateTo(schema, table, filters = [], addToHistory = true) {
+  if (!state.homeSchema) state.homeSchema = schema;
+
+  if (addToHistory) {
+    // Trim forward history
+    state.history = state.history.slice(0, state.historyIndex + 1);
+    state.history.push({ schema, table, filters: [...filters] });
+    state.historyIndex = state.history.length - 1;
+  }
+
+  state.currentSchema = schema;
+  state.currentTable = table;
+  state.filters = [...filters];
+  state.offset = 0;
+
+  loadTable();
+  renderSidebar(document.getElementById('table-search').value);
+  updateNavButtons();
+  renderBreadcrumbs();
+}
+
+function goBack() {
+  if (state.historyIndex > 0) {
+    state.historyIndex--;
+    const h = state.history[state.historyIndex];
+    state.currentSchema = h.schema;
+    state.currentTable = h.table;
+    state.filters = [...h.filters];
+    state.offset = 0;
+    loadTable();
+    renderSidebar(document.getElementById('table-search').value);
+    updateNavButtons();
+    renderBreadcrumbs();
+  }
+}
+
+function goForward() {
+  if (state.historyIndex < state.history.length - 1) {
+    state.historyIndex++;
+    const h = state.history[state.historyIndex];
+    state.currentSchema = h.schema;
+    state.currentTable = h.table;
+    state.filters = [...h.filters];
+    state.offset = 0;
+    loadTable();
+    renderSidebar(document.getElementById('table-search').value);
+    updateNavButtons();
+    renderBreadcrumbs();
+  }
+}
+
+document.getElementById('btn-back').addEventListener('click', goBack);
+document.getElementById('btn-forward').addEventListener('click', goForward);
+
+function updateNavButtons() {
+  document.getElementById('btn-back').disabled = state.historyIndex <= 0;
+  document.getElementById('btn-forward').disabled = state.historyIndex >= state.history.length - 1;
+}
+
+function renderBreadcrumbs() {
+  const bc = document.getElementById('breadcrumbs');
+  // Show full history, not just up to current index
+  const items = state.history.map((h, i) => {
+    const isCurrent = i === state.historyIndex;
+    const isFuture = i > state.historyIndex;
+    const filterLabel = h.filters.length > 0
+      ? ` (${h.filters.map(f => `${f.column}=${f.value}`).join(', ')})`
+      : '';
+    let cls = 'crumb';
+    if (isCurrent) cls += ' current';
+    if (isFuture) cls += ' future';
+    return `<span class="${cls}" data-idx="${i}" title="${tblDisplay(h.schema, h.table)}${filterLabel}">${tblDisplay(h.schema, h.table)}${filterLabel}</span>`;
+  });
+  bc.innerHTML = items.join('<span class="crumb-sep">›</span>');
+
+  bc.querySelectorAll('.crumb').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.idx);
+      if (idx !== state.historyIndex) {
+        state.historyIndex = idx;
+        const h = state.history[idx];
+        state.currentSchema = h.schema;
+        state.currentTable = h.table;
+        state.filters = [...h.filters];
+        state.offset = 0;
+        loadTable();
+        renderSidebar(document.getElementById('table-search').value);
+        updateNavButtons();
+        renderBreadcrumbs();
+      }
+    });
+  });
+}
+
+// ── Load table data ──
+async function loadTable() {
+  const { currentSchema: schema, currentTable: table } = state;
+  document.getElementById('empty-state')?.remove();
+  document.getElementById('toolbar').style.display = 'flex';
+  document.getElementById('pagination').style.display = 'flex';
+
+  // Load metadata in parallel
+  const [columns, fks, reverseFks, pkColumns, rowData] = await Promise.all([
+    api(`/api/tables/${schema}/${table}/columns`),
+    api(`/api/tables/${schema}/${table}/fks`),
+    api(`/api/tables/${schema}/${table}/reverse-fks`),
+    api(`/api/tables/${schema}/${table}/pk`),
+    api(`/api/tables/${schema}/${table}/rows`, {
+      method: 'POST',
+      body: JSON.stringify({ filters: state.filters, limit: state.limit, offset: state.offset }),
+    }),
+  ]);
+
+  state.columns = columns;
+  state.fks = fks;
+  state.reverseFks = reverseFks;
+  state.pkColumns = pkColumns;
+  state.rows = rowData.rows;
+  state.total = rowData.total;
+
+  // Build FK map
+  state.fkMap = {};
+  fks.forEach(fk => {
+    state.fkMap[fk.from_column] = {
+      to_schema: fk.to_schema,
+      to_table: fk.to_table,
+      to_column: fk.to_column,
+    };
+  });
+
+  // Build deduplicated reverse FK list
+  const seenRfk = new Set();
+  state.uniqueReverseFks = reverseFks.filter(rfk => {
+    const key = `${rfk.from_schema}.${rfk.from_table}.${rfk.from_column}`;
+    if (seenRfk.has(key)) return false;
+    seenRfk.add(key);
+    return true;
+  }).sort((a, b) => {
+    const cmp = a.from_table.localeCompare(b.from_table);
+    return cmp !== 0 ? cmp : a.from_column.localeCompare(b.from_column);
+  });
+
+  state.rfkCounts = {}; // key: "schema.table.column" -> count
+
+  renderToolbar();
+  renderTable();
+  renderPagination();
+
+  // Fetch reverse FK counts in background (for single row, inline; for multi, async update)
+  if (state.uniqueReverseFks.length > 0 && state.rows.length > 0) {
+    // For single row view, fetch counts for that row
+    if (state.rows.length === 1 && state.total === 1) {
+      const counts = await api('/api/reverse-fk-counts', {
+        method: 'POST',
+        body: JSON.stringify({ reverseFks: state.uniqueReverseFks, row: state.rows[0] }),
+      });
+      counts.forEach(c => {
+        state.rfkCounts[`${c.from_schema}.${c.from_table}.${c.from_column}`] = c.count;
+      });
+      renderTable(); // re-render with counts
+    }
+  }
+}
+
+// ── Toolbar ──
+function renderToolbar() {
+  const toolbar = document.getElementById('toolbar');
+  const { currentSchema: schema, currentTable: table, total, fks, reverseFks, filters, columns } = state;
+
+  toolbar.innerHTML = `
+    <span class="table-title">${tblDisplay(schema, table)}</span>
+    <span class="badge badge-count">${total.toLocaleString()} rows</span>
+    ${fks.length > 0 ? `<span class="badge badge-fk">→ ${fks.length} FK${fks.length > 1 ? 's' : ''}</span>` : ''}
+    ${reverseFks.length > 0 ? `<span class="badge badge-rfk" id="rfk-badge">← ${reverseFks.length} ref</span>` : ''}
+    ${filters.map((f, i) => `
+      <span class="active-filter">
+        ${f.column} = ${f.value}
+        <span class="remove" data-idx="${i}">×</span>
+      </span>
+    `).join('')}
+    <span class="toolbar-spacer"></span>
+    <div class="filter-row">
+      <select class="filter-input" id="filter-col" style="min-width:120px">
+        <option value="">Column…</option>
+        ${columns.map(c => `<option value="${c.column_name}">${c.column_name}</option>`).join('')}
+      </select>
+      <input class="filter-input" id="filter-val" placeholder="Value…" style="min-width:140px">
+      <button class="btn btn-accent btn-sm" id="filter-go"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-1px"><path d="M1 2a1 1 0 011-1h12a1 1 0 01.8 1.6L10 9.5V14a1 1 0 01-.55.9l-2 1A1 1 0 016 15v-5.5L1.2 2.6A1 1 0 011 2z"/></svg> Filter</button>
+      ${filters.length > 0 ? `<button class="btn btn-sm" id="filter-clear">Clear all</button>` : ''}
+    </div>
+  `;
+
+  // Filter button
+  document.getElementById('filter-go').addEventListener('click', applyFilter);
+  document.getElementById('filter-val').addEventListener('keydown', e => {
+    if (e.key === 'Enter') applyFilter();
+  });
+
+  // Clear all
+  document.getElementById('filter-clear')?.addEventListener('click', () => {
+    state.filters = [];
+    state.offset = 0;
+    loadTable();
+    renderBreadcrumbs();
+  });
+
+  // Remove individual filter
+  toolbar.querySelectorAll('.active-filter .remove').forEach(el => {
+    el.addEventListener('click', () => {
+      state.filters.splice(parseInt(el.dataset.idx), 1);
+      state.offset = 0;
+      // Update current history entry
+      if (state.history[state.historyIndex]) {
+        state.history[state.historyIndex].filters = [...state.filters];
+      }
+      loadTable();
+      renderBreadcrumbs();
+    });
+  });
+
+  // Reverse FK badge popup
+  document.getElementById('rfk-badge')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showReverseFkPopup(e.target, null);
+  });
+}
+
+function applyFilter() {
+  const col = document.getElementById('filter-col').value;
+  const val = document.getElementById('filter-val').value;
+  if (!col) return;
+
+  const filter = { column: col, op: '=', value: val };
+  if (val.includes('%')) filter.op = 'like';
+
+  state.filters.push(filter);
+  state.offset = 0;
+
+  // Update current history entry
+  if (state.history[state.historyIndex]) {
+    state.history[state.historyIndex].filters = [...state.filters];
+  }
+
+  loadTable();
+  renderBreadcrumbs();
+}
+
+// ── Reverse FK popup ──
+function showReverseFkPopup(anchor, rowData) {
+  closePopups();
+
+  const popup = document.createElement('div');
+  popup.className = 'rfk-popup fade-in';
+
+  const rect = anchor.getBoundingClientRect();
+  popup.style.top = (rect.bottom + 6) + 'px';
+  popup.style.left = rect.left + 'px';
+
+  // Use pre-built deduplicated list
+  const unique = state.uniqueReverseFks;
+
+  popup.innerHTML = `
+    <div class="rfk-popup-title">Referenced by</div>
+    ${unique.map((rfk, i) => `
+      <div class="rfk-popup-item" data-from-schema="${rfk.from_schema}" data-from-table="${rfk.from_table}"
+           data-from-col="${rfk.from_column}" data-to-col="${rfk.to_column}">
+        <span class="arrow">←</span>
+        <span class="rfk-popup-label">${tblDisplay(rfk.from_schema, rfk.from_table)}<span style="color:var(--text-muted)">.${rfk.from_column}</span></span>
+        <span class="rfk-popup-count rfk-popup-count-loading" id="rfk-count-${i}"></span>
+      </div>
+    `).join('')}
+  `;
+
+  document.body.appendChild(popup);
+
+  // Keep popup in viewport
+  const popupRect = popup.getBoundingClientRect();
+  if (popupRect.right > window.innerWidth) {
+    popup.style.left = (window.innerWidth - popupRect.width - 10) + 'px';
+  }
+  if (popupRect.bottom > window.innerHeight) {
+    popup.style.top = (rect.top - popupRect.height - 6) + 'px';
+  }
+
+  popup.querySelectorAll('.rfk-popup-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const filters = [];
+      if (rowData) {
+        const toCol = el.dataset.toCol;
+        const val = rowData[toCol];
+        if (val !== null && val !== undefined) {
+          filters.push({ column: el.dataset.fromCol, op: '=', value: String(val) });
+        }
+      }
+      navigateTo(el.dataset.fromSchema, el.dataset.fromTable, filters);
+      closePopups();
+    });
+  });
+
+  // Fetch counts async (row=specific value, null=total counts)
+  api('/api/reverse-fk-counts', {
+    method: 'POST',
+    body: JSON.stringify({ reverseFks: unique, row: rowData }),
+  }).then(counts => {
+    counts.forEach((c, i) => {
+      const el = document.getElementById(`rfk-count-${i}`);
+      if (el) {
+        el.textContent = c.count.toLocaleString();
+        el.className = c.count === 0 ? 'rfk-popup-count rfk-popup-count-zero' : 'rfk-popup-count';
+      }
+    });
+  }).catch(() => {});
+
+  // Close on outside click
+  setTimeout(() => {
+    document.addEventListener('click', closePopups, { once: true });
+  }, 0);
+}
+
+function closePopups() {
+  document.querySelectorAll('.rfk-popup').forEach(p => p.remove());
+}
+
+// ── Render table ──
+function renderTable() {
+  const container = document.getElementById('table-container');
+  const { columns, rows, fkMap, pkColumns } = state;
+
+  if (rows.length === 0) {
+    container.innerHTML = `
+      <div class="state-message">
+        <div class="big">∅</div>
+        <div class="label">No rows found</div>
+      </div>
+    `;
+    return;
+  }
+
+  // Single row → form view
+  if (rows.length === 1 && state.total === 1) {
+    const row = rows[0];
+    const colNames = columns.map(c => c.column_name);
+
+    // Reverse FK virtual fields
+    const rfkFields = state.uniqueReverseFks.map(rfk => {
+      const key = `${rfk.from_schema}.${rfk.from_table}.${rfk.from_column}`;
+      const count = state.rfkCounts[key];
+      const label = `${tblDisplay(rfk.from_schema, rfk.from_table)}.${rfk.from_column}`;
+
+      let countHtml;
+      if (count === undefined) {
+        countHtml = `<span class="rfk-count rfk-popup-count-loading"></span>`;
+      } else {
+        const countCls = count === 0 ? 'rfk-count-zero' : 'rfk-count';
+        countHtml = `<span class="${countCls}">${count} row${count === 1 ? '' : 's'}</span>`;
+      }
+
+      return `
+        <div class="row-form-row rfk-row" data-from-schema="${rfk.from_schema}" data-from-table="${rfk.from_table}"
+             data-from-col="${rfk.from_column}" data-to-col="${rfk.to_column}">
+          <div class="row-form-label" title="${label}">${label}</div>
+          <div class="row-form-value">${countHtml}</div>
+        </div>
+      `;
+    }).join('');
+
+    // Real fields
+    const realFields = colNames.map(c => {
+      const val = row[c];
+      const isPk = pkColumns.includes(c);
+      const fk = fkMap[c];
+      let labelCls = '';
+      if (isPk) labelCls = 'pk-label';
+      else if (fk) labelCls = 'fk-label';
+
+      let suffix = '';
+      if (isPk) suffix = ' 🔑';
+      if (fk) {
+        suffix += fk.to_schema !== state.homeSchema
+          ? ` → ${fk.to_schema}.${fk.to_table}`
+          : ` → ${fk.to_table}`;
+      }
+
+      let valHtml;
+      if (val === null || val === undefined) {
+        valHtml = '<span class="cell-null">null</span>';
+      } else if (fk) {
+        valHtml = `<span class="cell-fk" data-schema="${fk.to_schema}" data-table="${fk.to_table}" data-col="${fk.to_column}" data-val="${escHtml(String(val))}">${escHtml(String(val))}</span>`;
+      } else if (isPk) {
+        valHtml = `<span class="cell-pk">${escHtml(String(val))}</span>`;
+      } else if (typeof val === 'boolean') {
+        valHtml = `<span class="cell-bool-${val}">${val}</span>`;
+      } else if (typeof val === 'number') {
+        valHtml = `<span class="cell-number">${val}</span>`;
+      } else {
+        valHtml = escHtml(String(val));
+      }
+
+      return `
+        <div class="row-form-row">
+          <div class="row-form-label ${labelCls}" title="${c}${suffix}">${c}${suffix}</div>
+          <div class="row-form-value">${valHtml}</div>
+        </div>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="row-form fade-in">
+        ${rfkFields.length > 0 ? `
+          <div class="form-section-label rfk-section-label">Referenced by</div>
+          ${rfkFields}
+          <hr class="rfk-divider">
+          <div class="form-section-label fields-section-label">Fields</div>
+        ` : ''}
+        ${realFields}
+      </div>
+    `;
+
+    // FK click handlers
+    container.querySelectorAll('.cell-fk').forEach(el => {
+      el.addEventListener('click', () => {
+        navigateTo(el.dataset.schema, el.dataset.table, [{ column: el.dataset.col, op: '=', value: el.dataset.val }]);
+      });
+    });
+
+    // Reverse FK row click → navigate to referencing table filtered
+    container.querySelectorAll('.rfk-row').forEach(el => {
+      el.querySelector('.row-form-value').addEventListener('click', () => {
+        const toCol = el.dataset.toCol;
+        const val = row[toCol];
+        if (val !== null && val !== undefined) {
+          navigateTo(el.dataset.fromSchema, el.dataset.fromTable,
+            [{ column: el.dataset.fromCol, op: '=', value: String(val) }]);
+        }
+      });
+    });
+
+    return;
+  }
+
+  // Multiple rows → table view
+  const colNames = columns.map(c => c.column_name);
+  const hasRfk = state.reverseFks.length > 0;
+  // Find the index of the last PK column to place the ref button after it
+  let lastPkIdx = -1;
+  colNames.forEach((c, i) => { if (pkColumns.includes(c)) lastPkIdx = i; });
+  // If no PK, put it at position 0
+  const refAfterIdx = lastPkIdx >= 0 ? lastPkIdx : -1;
+
+  const html = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          ${colNames.map((c, ci) => {
+            const isPk = pkColumns.includes(c);
+            const isFk = !!fkMap[c];
+            let cls = '';
+            if (isPk) cls = 'pk-col';
+            else if (isFk) cls = 'fk-col';
+            let suffix = '';
+            if (isPk) suffix = ' 🔑';
+            if (isFk) {
+              const fkTarget = fkMap[c];
+              suffix += fkTarget && fkTarget.to_schema !== state.homeSchema
+                ? ` → ${fkTarget.to_schema}.${fkTarget.to_table}`
+                : ' →';
+            }
+            let th = `<th class="${cls}" title="${c}${suffix}">${c}${suffix}<span class="col-filter-icon" data-col="${c}" title="Filter by ${c}"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M1 2a1 1 0 011-1h12a1 1 0 01.8 1.6L10 9.5V14a1 1 0 01-.55.9l-2 1A1 1 0 016 15v-5.5L1.2 2.6A1 1 0 011 2z"/></svg></span></th>`;
+            if (ci === refAfterIdx && hasRfk) th += `<th style="width:40px"></th>`;
+            return th;
+          }).join('')}
+          ${refAfterIdx === -1 && hasRfk ? `<th style="width:40px"></th>` : ''}
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map((row, ri) => `
+          <tr>
+            ${colNames.map((c, ci) => {
+              const val = row[c];
+              const isPk = pkColumns.includes(c);
+              const fk = fkMap[c];
+              let td;
+
+              if (val === null || val === undefined) {
+                td = `<td><span class="cell-null">null</span></td>`;
+              } else if (fk) {
+                td = `<td title="${escHtml(String(val))}"><span class="cell-fk" data-schema="${fk.to_schema}" data-table="${fk.to_table}" data-col="${fk.to_column}" data-val="${escHtml(String(val))}">${escHtml(String(val))}</span></td>`;
+              } else if (isPk) {
+                td = `<td title="${escHtml(String(val))}"><span class="cell-pk">${escHtml(String(val))}</span></td>`;
+              } else if (typeof val === 'boolean') {
+                td = `<td><span class="cell-bool-${val}">${val}</span></td>`;
+              } else if (typeof val === 'number') {
+                td = `<td><span class="cell-number">${val}</span></td>`;
+              } else {
+                td = `<td title="${escHtml(String(val))}">${escHtml(String(val))}</td>`;
+              }
+
+              if (ci === refAfterIdx && hasRfk) {
+                td += `<td><button class="row-action-btn" data-row="${ri}" title="Show referencing rows">← ref</button></td>`;
+              }
+              return td;
+            }).join('')}
+            ${refAfterIdx === -1 && hasRfk ? `<td><button class="row-action-btn" data-row="${ri}" title="Show referencing rows">← ref</button></td>` : ''}
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+
+  container.innerHTML = html;
+
+  // FK click handlers
+  container.querySelectorAll('.cell-fk').forEach(el => {
+    el.addEventListener('click', () => {
+      navigateTo(
+        el.dataset.schema,
+        el.dataset.table,
+        [{ column: el.dataset.col, op: '=', value: el.dataset.val }]
+      );
+    });
+  });
+
+  // Row reverse FK buttons → popup
+  container.querySelectorAll('.row-action-btn').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rowIdx = parseInt(el.dataset.row);
+      showReverseFkPopup(el, state.rows[rowIdx]);
+    });
+  });
+
+  // Column filter icon click → prefill filter
+  container.querySelectorAll('.col-filter-icon').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const col = el.dataset.col;
+      document.getElementById('filter-col').value = col;
+      document.getElementById('filter-val').value = '';
+      document.getElementById('filter-val').focus();
+    });
+  });
+}
+
+function escHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ── Pagination ──
+function renderPagination() {
+  const pag = document.getElementById('pagination');
+  const { total, offset, limit } = state;
+  const page = Math.floor(offset / limit) + 1;
+  const totalPages = Math.ceil(total / limit);
+
+  pag.innerHTML = `
+    <button class="btn btn-sm" id="page-prev" ${page <= 1 ? 'disabled' : ''}>← Prev</button>
+    <span>Page ${page} of ${totalPages} · ${total.toLocaleString()} rows</span>
+    <button class="btn btn-sm" id="page-next" ${page >= totalPages ? 'disabled' : ''}>Next →</button>
+  `;
+
+  document.getElementById('page-prev').addEventListener('click', () => {
+    if (state.offset >= state.limit) {
+      state.offset -= state.limit;
+      loadTable();
+    }
+  });
+
+  document.getElementById('page-next').addEventListener('click', () => {
+    if (state.offset + state.limit < state.total) {
+      state.offset += state.limit;
+      loadTable();
+    }
+  });
+}
+
+// ── Keyboard shortcuts ──
+document.addEventListener('keydown', (e) => {
+  if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); }
+  if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); goForward(); }
+});
+
+// ── Boot ──
+init();
+</script>
+
+</body>
+</html>
